@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Quipu.Api.Alertas;
 using Quipu.Api.Eventos;
 using Quipu.Api.Libro;
 using Quipu.Api.Seguridad;
@@ -13,6 +14,7 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
     public DbSet<Movimiento> Movimientos => Set<Movimiento>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Transferencia> Transferencias => Set<Transferencia>();
+    public DbSet<Alerta> Alertas => Set<Alerta>();
     public DbSet<Evento> Eventos => Set<Evento>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -50,9 +52,21 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
             t.Property(x => x.Clave).HasMaxLength(100).UseCollation("Latin1_General_100_BIN2");
             t.Property(x => x.HuellaPedido).HasColumnType("binary(32)");
             t.Property(x => x.Descripcion).HasMaxLength(200);
+            t.Property(x => x.Dispositivo).HasMaxLength(64);
             t.HasIndex(x => new { x.UsuarioId, x.Clave }).IsUnique();
             t.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             t.HasOne<Asiento>().WithMany().HasForeignKey(x => x.AsientoId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Alerta>(a =>
+        {
+            a.Property(x => x.Motivo).HasMaxLength(200);
+            a.Property(x => x.Modelo).HasMaxLength(60);
+            a.Property(x => x.SinVeredictoPorque).HasMaxLength(500);
+            a.Property(x => x.DecididaPor).HasMaxLength(120);
+            a.Property(x => x.Comentario).HasMaxLength(500);
+            a.HasIndex(x => x.TransferenciaId).IsUnique();
+            a.HasIndex(x => x.Situacion);
+            a.HasOne<Transferencia>().WithOne().HasForeignKey<Alerta>(x => x.TransferenciaId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<Evento>(e =>
         {

@@ -9,6 +9,8 @@ namespace Quipu.Api.Eventos;
 /// </summary>
 public sealed class Evento
 {
+    public const string TransferenciaHecha = "transferencia.hecha";
+
     private Evento() { }
 
     public long Id { get; private set; }

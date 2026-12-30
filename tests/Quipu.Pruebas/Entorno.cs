@@ -83,7 +83,7 @@ public sealed class Entorno : WebApplicationFactory<Program>, IAsyncLifetime
             return await db.SaveChangesAsync();
         });
         var http = CreateClient();
-        var sesion = await (await http.PostAsJsonAsync("/sesiones", new IniciarSesion(alias, Clave))).LeerAsync<Sesion>();
+        var sesion = await (await http.PostAsJsonAsync("/api/sesiones", new IniciarSesion(alias, Clave))).LeerAsync<Sesion>();
         http.DefaultRequestHeaders.Authorization = new("Bearer", sesion.Token);
         return http;
     }
@@ -155,23 +155,29 @@ public static class Ayudas
     }
 
     public static async Task<long> AbrirAsync(this HttpClient cliente, Moneda moneda = Moneda.PEN) =>
-        (await (await cliente.PostAsJsonAsync("/cuentas", new AbrirCuenta(moneda), Entorno.Json))
+        (await (await cliente.PostAsJsonAsync("/api/cuentas", new AbrirCuenta(moneda), Entorno.Json))
             .LeerAsync<VistaCuenta>()).Id;
 
     public static Task<HttpResponseMessage> DepositarAsync(this HttpClient operador, long cuenta, decimal monto) =>
-        operador.PostAsJsonAsync("/depositos", new Depositar(cuenta, monto, "Depósito en caja"));
+        operador.PostAsJsonAsync("/api/depositos", new Depositar(cuenta, monto, "Depósito en caja"));
 
     public static async Task<decimal> SaldoAsync(this HttpClient http, long cuenta) =>
-        (await (await http.GetAsync($"/cuentas/{cuenta}")).LeerAsync<VistaCuenta>()).Saldo;
+        (await (await http.GetAsync($"/api/cuentas/{cuenta}")).LeerAsync<VistaCuenta>()).Saldo;
 
     public static Task<HttpResponseMessage> TransferirAsync(
-        this HttpClient cliente, long origen, long destino, decimal monto, string? clave = null, string descripcion = "pago")
+        this HttpClient cliente, long origen, long destino, decimal monto, string? clave = null,
+        string descripcion = "pago", string? dispositivo = null)
     {
-        var pedido = new HttpRequestMessage(HttpMethod.Post, "/transferencias")
+        var pedido = new HttpRequestMessage(HttpMethod.Post, "/api/transferencias")
         {
             Content = JsonContent.Create(new Transferir(origen, destino, monto, descripcion)),
         };
         pedido.Headers.Add(Quipu.Api.Transferencias.Rutas.Encabezado, clave ?? Guid.NewGuid().ToString());
+        if (dispositivo is not null)
+        {
+            pedido.Headers.Add("X-Dispositivo", dispositivo);
+        }
+
         return cliente.SendAsync(pedido);
     }
 }

@@ -40,7 +40,7 @@ public sealed class LibroPruebas(Entorno entorno) : IAsyncLifetime
         await _operador.DepositarAsync(cuenta, 0.01m);
 
         Assert.Equal(150.51m, await _cliente.SaldoAsync(cuenta));
-        var movimientos = await (await _operador.GetAsync($"/cuentas/{cuenta}/movimientos"))
+        var movimientos = await (await _operador.GetAsync($"/api/cuentas/{cuenta}/movimientos"))
             .LeerAsync<List<VistaMovimiento>>();
         Assert.Equal([(0.01m, 150.51m), (150.50m, 150.50m)], movimientos.Select(m => (m.Abono, m.Saldo)));
         await entorno.CuadraAsync();
@@ -61,7 +61,7 @@ public sealed class LibroPruebas(Entorno entorno) : IAsyncLifetime
     [Fact]
     public async Task Las_cuentas_de_sistema_no_se_ven_ni_reciben_depositos()
     {
-        Assert.Equal(HttpStatusCode.NotFound, (await _operador.GetAsync("/cuentas/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _operador.GetAsync("/api/cuentas/1")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _operador.DepositarAsync(1, 10)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _operador.DepositarAsync(999_999, 10)).StatusCode);
     }
@@ -89,14 +89,14 @@ public sealed class LibroPruebas(Entorno entorno) : IAsyncLifetime
     public async Task El_sello_detecta_una_cadena_ajena()
     {
         await AbrirAsync(10);
-        var sello = await (await _auditor.PostAsync("/auditoria/sellos", null)).LeerAsync<Sello>();
+        var sello = await (await _auditor.PostAsync("/api/auditoria/sellos", null)).LeerAsync<Sello>();
         await AbrirAsync(20); // Agregar no rompe lo sellado.
-        var bien = await (await _auditor.PostAsJsonAsync("/auditoria/verificacion", sello)).LeerAsync<Integridad>();
+        var bien = await (await _auditor.PostAsJsonAsync("/api/auditoria/verificacion", sello)).LeerAsync<Integridad>();
         Assert.True(bien.Intacta, bien.Problema);
 
         var i = sello.Valor.IndexOf("\"hash\":\"0x", StringComparison.Ordinal) + 10;
         var falso = sello with { Valor = sello.Valor[..i] + (sello.Valor[i] == 'A' ? 'B' : 'A') + sello.Valor[(i + 1)..] };
-        var mal = await (await _auditor.PostAsJsonAsync("/auditoria/verificacion", falso)).LeerAsync<Integridad>();
+        var mal = await (await _auditor.PostAsJsonAsync("/api/auditoria/verificacion", falso)).LeerAsync<Integridad>();
         Assert.False(mal.Intacta);
     }
 

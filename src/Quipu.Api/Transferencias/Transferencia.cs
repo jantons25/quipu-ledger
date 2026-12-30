@@ -25,20 +25,24 @@ public sealed class Transferencia
     public long DestinoId { get; private set; }
     public decimal Monto { get; private set; }
     public string Descripcion { get; private set; } = "";
+    /// <summary>Lo informa la aplicación del cliente. Ayuda a notar un pago desde un equipo nuevo.</summary>
+    public string? Dispositivo { get; private set; }
     public long? AsientoId { get; private set; }
     public DateTimeOffset CreadaEl { get; private set; }
 
-    internal static Transferencia Nueva(long usuarioId, string clave, Transferir pedido, DateTimeOffset ahora) => new()
-    {
-        UsuarioId = usuarioId,
-        Clave = clave,
-        HuellaPedido = Huella(pedido),
-        OrigenId = pedido.OrigenId,
-        DestinoId = pedido.DestinoId,
-        Monto = pedido.Monto + 0.00m, // Dos decimales siempre: la respuesta y su repetición salen iguales.
-        Descripcion = pedido.Descripcion,
-        CreadaEl = new(ahora.Ticks - (ahora.Ticks % TimeSpan.TicksPerMillisecond), ahora.Offset), // Como lo guarda la base.
-    };
+    internal static Transferencia Nueva(
+        long usuarioId, string clave, Transferir pedido, string? dispositivo, DateTimeOffset ahora) => new()
+        {
+            UsuarioId = usuarioId,
+            Clave = clave,
+            HuellaPedido = Huella(pedido),
+            OrigenId = pedido.OrigenId,
+            DestinoId = pedido.DestinoId,
+            Monto = pedido.Monto + 0.00m, // Dos decimales siempre: la respuesta y su repetición salen iguales.
+            Descripcion = pedido.Descripcion,
+            Dispositivo = dispositivo,
+            CreadaEl = new(ahora.Ticks - (ahora.Ticks % TimeSpan.TicksPerMillisecond), ahora.Offset), // Como lo guarda la base.
+        };
 
     internal void Asentar(Asiento asiento) => AsientoId = asiento.Id;
 
@@ -56,7 +60,7 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
     private const int RestriccionDuplicada = 2627;
 
     public async Task<(Transferencia Transferencia, bool Repetida)> TransferirAsync(
-        long usuarioId, string clave, Transferir pedido, CancellationToken ct)
+        long usuarioId, string clave, Transferir pedido, string? dispositivo, CancellationToken ct)
     {
         if (await BuscarAsync(usuarioId, clave, pedido, ct) is { } anterior)
         {
@@ -70,7 +74,7 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
 
         try
         {
-            return (await db.EnTransaccionAsync(ct => HacerAsync(usuarioId, clave, pedido, ct), ct), false);
+            return (await db.EnTransaccionAsync(ct => HacerAsync(usuarioId, clave, pedido, dispositivo, ct), ct), false);
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException
         {
@@ -84,11 +88,11 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
     }
 
     private async Task<Transferencia> HacerAsync(
-        long usuarioId, string clave, Transferir pedido, CancellationToken ct)
+        long usuarioId, string clave, Transferir pedido, string? dispositivo, CancellationToken ct)
     {
         // Va primero a propósito: el índice único hace que un pedido repetido espere aquí, antes de
         // tocar saldos.
-        var transferencia = Transferencia.Nueva(usuarioId, clave, pedido, reloj.GetUtcNow());
+        var transferencia = Transferencia.Nueva(usuarioId, clave, pedido, dispositivo, reloj.GetUtcNow());
         db.Transferencias.Add(transferencia);
         await db.SaveChangesAsync(ct);
 
@@ -107,7 +111,7 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
             [Linea.Debitar(pedido.OrigenId, pedido.Monto), Linea.Acreditar(pedido.DestinoId, pedido.Monto)],
             ct);
         transferencia.Asentar(asiento);
-        db.Eventos.Add(Evento.De("transferencia.hecha", VistaTransferencia.De(transferencia), asiento.RegistradoEl));
+        db.Eventos.Add(Evento.De(Evento.TransferenciaHecha, VistaTransferencia.De(transferencia), asiento.RegistradoEl));
         await db.SaveChangesAsync(ct);
         return transferencia;
     }

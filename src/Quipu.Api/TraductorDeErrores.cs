@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Quipu.Api.Alertas;
 using Quipu.Api.Libro;
 using Quipu.Api.Transferencias;
 
@@ -16,8 +17,8 @@ internal sealed class TraductorDeErrores(IProblemDetailsService problemas) : IEx
 
         http.Response.StatusCode = regla switch
         {
-            CuentaInexistenteException => StatusCodes.Status404NotFound,
-            SaldoInsuficienteException => StatusCodes.Status409Conflict,
+            CuentaInexistenteException or AlertaInexistenteException => StatusCodes.Status404NotFound,
+            SaldoInsuficienteException or YaDecididaException => StatusCodes.Status409Conflict,
             ClaveReutilizadaException => StatusCodes.Status422UnprocessableEntity,
             _ => StatusCodes.Status422UnprocessableEntity,
         };

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Quipu.Api;
+using Quipu.Api.Alertas;
 using Quipu.Api.Datos;
 using Quipu.Api.Eventos;
 using Quipu.Api.Libro;
@@ -20,7 +21,7 @@ servicios.AddScoped<LibroMayor>();
 servicios.AddScoped<Auditoria>();
 servicios.AddScoped<EstadosDeCuenta>();
 servicios.AddScoped<Transferencias>();
-servicios.AddSingleton<IDestinoDeEventos, DestinoRegistro>();
+servicios.AgregarAlertas(constructor.Configuration);
 servicios.AddHostedService<Despachador>();
 servicios.AgregarSeguridad(constructor.Configuration);
 servicios.AgregarTrazas(constructor.Configuration);
@@ -47,16 +48,21 @@ servicios.ConfigureHttpJsonOptions(o =>
 var app = constructor.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UsarConsola();
 app.UseAuthentication();
 app.UseRateLimiter(); // Después de saber quién es: el límite general es por persona.
 app.UseAuthorization();
 app.MapGet("/salud", () => new { estado = "ok" }).AllowAnonymous();
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference("/docs").AllowAnonymous();
-app.MapearSesiones();
-app.MapearCuentas();
-app.MapearTransferencias();
-app.MapearAuditoria();
+var api = app.MapGroup("/api");
+api.MapearSesiones();
+api.MapearCuentas();
+api.MapearTransferencias();
+api.MapearAuditoria();
+api.MapearAlertas();
+// Las rutas de la consola las resuelve el navegador. Las de /api que no existen deben dar 404, no una página.
+app.MapFallbackToFile("{*ruta:regex(^(?!api(/|$)).*$):nonfile}", "index.html").AllowAnonymous();
 
 if (args.Contains("--migrar"))
 {

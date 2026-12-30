@@ -38,7 +38,7 @@ public sealed class EstadoDeCuentaPruebas(Entorno entorno) : IAsyncLifetime
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private Task<HttpResponseMessage> PedirAsync(HttpClient quien, string desde, string hasta) =>
-        quien.GetAsync(string.Create(CultureInfo.InvariantCulture, $"/cuentas/{_cuenta}/estado?desde={desde}&hasta={hasta}"));
+        quien.GetAsync(string.Create(CultureInfo.InvariantCulture, $"/api/cuentas/{_cuenta}/estado?desde={desde}&hasta={hasta}"));
 
     [Fact]
     public async Task El_mes_empieza_y_termina_a_medianoche_en_Lima()

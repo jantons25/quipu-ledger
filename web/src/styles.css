@@ -1,0 +1,70 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+/* Tintes andinos: añil, cochinilla, chilca y q'olle sobre algodón sin teñir. */
+:root {
+  --fondo: #eceff4;
+  --hoja: #ffffff;
+  --tinta: #1a2440;
+  --suave: #55607d;
+  --raya: #cfd6e4;
+  --anil: #2a3f86;
+  --cochinilla: #a3174f;
+  --chilca: #2c6e49;
+  --qolle: #e2a91c;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+  line-height: 1.45;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3 { font-stretch: 118%; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: 1.75rem; font-weight: 640; }
+h2 { font-size: 1.15rem; font-weight: 620; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--anil); }
+:focus-visible { outline: 3px solid var(--qolle); outline-offset: 2px; }
+
+label { display: grid; gap: 0.3rem; font-weight: 560; }
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea {
+  background: var(--hoja);
+  border: 1px solid #8b96b3;
+  border-radius: 4px;
+  padding: 0.55rem 0.65rem;
+  width: 100%;
+  font-weight: 400;
+}
+button {
+  background: var(--anil);
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: #1f3170; }
+button:disabled { background: #7f8aa8; cursor: default; }
+button.segundo { background: transparent; color: var(--anil); box-shadow: inset 0 0 0 1px var(--anil); }
+button.segundo:hover { background: #e1e7f6; }
+button.segundo:disabled { color: #5d6785; box-shadow: inset 0 0 0 1px #5d6785; background: transparent; }
+
+.numero { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.cargo { color: var(--cochinilla); }
+.abono { color: var(--chilca); }
+.suave { color: var(--suave); }
+.error { color: var(--cochinilla); font-weight: 560; }
+.bien { color: var(--chilca); font-weight: 560; }
+.error:empty, .bien:empty { display: none; }
+
+.tabla { overflow-x: auto; background: var(--hoja); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 0.6rem 0.9rem; text-align: left; border-bottom: 1px solid var(--raya); }
+th { font-weight: 560; color: var(--suave); }
+th.numero { text-align: right; }
+
+.pantalla { display: grid; gap: 1.5rem; }
+.pantalla > * { min-width: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

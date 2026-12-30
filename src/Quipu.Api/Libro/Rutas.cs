@@ -28,7 +28,7 @@ public static class Rutas
             var cuenta = Cuenta.DeCliente(usuario.Id, usuario.Nombre, pedido.Moneda, reloj.GetUtcNow());
             db.Cuentas.Add(cuenta);
             await db.SaveChangesAsync(ct);
-            return TypedResults.Created($"/cuentas/{cuenta.Id}", Ver(cuenta));
+            return TypedResults.Created($"/api/cuentas/{cuenta.Id}", Ver(cuenta));
         }).RequireAuthorization(Configuracion.SoloCliente);
 
         app.MapGet("/cuentas", async (

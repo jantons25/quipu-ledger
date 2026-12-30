@@ -15,6 +15,7 @@ public static class Configuracion
     public const string SoloCliente = "cliente";
     public const string SoloOperador = "operador";
     public const string SoloAuditor = "auditor";
+    public const string VeTodo = "ve-todo";
     private const string Intentos = "intentos";
 
     public static void AgregarSeguridad(this IServiceCollection servicios, IConfiguration configuracion)
@@ -42,6 +43,7 @@ public static class Configuracion
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
             .AddPolicy(SoloCliente, p => p.RequireRole(nameof(Rol.Cliente)))
             .AddPolicy(SoloOperador, p => p.RequireRole(nameof(Rol.Operador)))
+            .AddPolicy(VeTodo, p => p.RequireRole(nameof(Rol.Operador), nameof(Rol.Auditor)))
             .AddPolicy(SoloAuditor, p => p.RequireRole(nameof(Rol.Auditor)));
         var general = configuracion.GetValue("Seguridad:PedidosPorMinuto", 0);
         var maximo = configuracion.GetValue("Seguridad:IntentosPorMinuto", 10);

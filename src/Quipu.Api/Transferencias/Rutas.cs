@@ -23,9 +23,10 @@ public static class Rutas
     public static void MapearTransferencias(this IEndpointRouteBuilder app) =>
         app.MapPost("/transferencias", async (
             [FromHeader(Name = Encabezado), Required, StringLength(100, MinimumLength = 8)] string clave,
+            [FromHeader(Name = "X-Dispositivo"), StringLength(64)] string? dispositivo,
             Transferir pedido, ClaimsPrincipal quien, Transferencias servicio, HttpResponse respuesta, CancellationToken ct) =>
         {
-            var (transferencia, repetida) = await servicio.TransferirAsync(quien.UsuarioId(), clave, pedido, ct);
+            var (transferencia, repetida) = await servicio.TransferirAsync(quien.UsuarioId(), clave, pedido, dispositivo, ct);
             if (repetida)
             {
                 respuesta.Headers[Repetida] = "true";

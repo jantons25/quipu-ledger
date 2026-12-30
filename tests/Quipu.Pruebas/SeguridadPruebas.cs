@@ -13,19 +13,23 @@ namespace Quipu.Pruebas;
 public sealed class SeguridadPruebas(Entorno entorno)
 {
     [Theory]
-    [InlineData("GET", "/cuentas")]
-    [InlineData("GET", "/cuentas/3")]
-    [InlineData("GET", "/cuentas/3/movimientos")]
-    [InlineData("POST", "/cuentas")]
-    [InlineData("POST", "/depositos")]
-    [InlineData("POST", "/transferencias")]
-    [InlineData("GET", "/auditoria/cuadre")]
-    [InlineData("POST", "/auditoria/sellos")]
+    [InlineData("GET", "/api/cuentas")]
+    [InlineData("GET", "/api/cuentas/3")]
+    [InlineData("GET", "/api/cuentas/3/movimientos")]
+    [InlineData("POST", "/api/cuentas")]
+    [InlineData("POST", "/api/depositos")]
+    [InlineData("POST", "/api/transferencias")]
+    [InlineData("GET", "/api/auditoria/cuadre")]
+    [InlineData("POST", "/api/auditoria/sellos")]
     public async Task Sin_sesion_no_se_entra(string metodo, string ruta)
     {
         var r = await entorno.CreateClient().SendAsync(new HttpRequestMessage(new(metodo), ruta));
         Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
     }
+
+    [Fact]
+    public async Task Una_ruta_de_api_inexistente_da_404() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await (await entorno.EntrarAsync(Rol.Cliente)).GetAsync("/api/nada")).StatusCode);
 
     [Fact]
     public async Task Cada_rol_hace_solo_lo_suyo()
@@ -37,10 +41,10 @@ public sealed class SeguridadPruebas(Entorno entorno)
 
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.DepositarAsync(cuenta, 1)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await auditor.DepositarAsync(cuenta, 1)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync("/auditoria/cuadre")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await operador.GetAsync("/auditoria/cuadre")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync("/auditoria/cuadre")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync($"/cuentas/{cuenta}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync("/api/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await operador.GetAsync("/api/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync("/api/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync($"/api/cuentas/{cuenta}")).StatusCode);
     }
 
     [Fact]
@@ -49,10 +53,10 @@ public sealed class SeguridadPruebas(Entorno entorno)
         var ana = await entorno.EntrarAsync(Rol.Cliente);
         var luis = await entorno.EntrarAsync(Rol.Cliente);
         var deAna = await ana.AbrirAsync();
-        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/cuentas/{deAna}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/cuentas/{deAna}/movimientos")).StatusCode);
-        Assert.Empty(await (await luis.GetAsync("/cuentas")).LeerAsync<List<VistaCuenta>>());
-        Assert.Equal(deAna, Assert.Single(await (await ana.GetAsync("/cuentas")).LeerAsync<List<VistaCuenta>>()).Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/api/cuentas/{deAna}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/api/cuentas/{deAna}/movimientos")).StatusCode);
+        Assert.Empty(await (await luis.GetAsync("/api/cuentas")).LeerAsync<List<VistaCuenta>>());
+        Assert.Equal(deAna, Assert.Single(await (await ana.GetAsync("/api/cuentas")).LeerAsync<List<VistaCuenta>>()).Id);
     }
 
     [Theory]
@@ -73,7 +77,7 @@ public sealed class SeguridadPruebas(Entorno entorno)
         });
         var http = entorno.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/auditoria/cuadre")).StatusCode);
     }
 
     [Fact]
@@ -85,11 +89,11 @@ public sealed class SeguridadPruebas(Entorno entorno)
             return await db.SaveChangesAsync();
         });
         var http = entorno.CreateClient();
-        var mala = await http.PostAsJsonAsync("/sesiones", new IniciarSesion("pedro.real", "no-es-esta-clave"));
-        var nadie = await http.PostAsJsonAsync("/sesiones", new IniciarSesion("no.existe", "no-es-esta-clave"));
+        var mala = await http.PostAsJsonAsync("/api/sesiones", new IniciarSesion("pedro.real", "no-es-esta-clave"));
+        var nadie = await http.PostAsJsonAsync("/api/sesiones", new IniciarSesion("no.existe", "no-es-esta-clave"));
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized), (mala.StatusCode, nadie.StatusCode));
         Assert.Equal(await TituloAsync(mala), await TituloAsync(nadie));
-        Assert.True((await http.PostAsJsonAsync("/sesiones", new IniciarSesion(" Pedro.Real ", Entorno.Clave))).IsSuccessStatusCode);
+        Assert.True((await http.PostAsJsonAsync("/api/sesiones", new IniciarSesion(" Pedro.Real ", Entorno.Clave))).IsSuccessStatusCode);
     }
 
     [Fact]
@@ -100,7 +104,7 @@ public sealed class SeguridadPruebas(Entorno entorno)
         var codigos = new List<HttpStatusCode>();
         for (var i = 0; i < 4; i++)
         {
-            codigos.Add((await http.PostAsJsonAsync("/sesiones", new IniciarSesion("x", "y"))).StatusCode);
+            codigos.Add((await http.PostAsJsonAsync("/api/sesiones", new IniciarSesion("x", "y"))).StatusCode);
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, codigos[3]);
@@ -120,7 +124,7 @@ public sealed class SeguridadPruebas(Entorno entorno)
             var codigos = new List<HttpStatusCode>();
             for (var i = 0; i < veces; i++)
             {
-                codigos.Add((await http.GetAsync("/cuentas")).StatusCode);
+                codigos.Add((await http.GetAsync("/api/cuentas")).StatusCode);
             }
 
             return codigos;

@@ -4,7 +4,6 @@ public enum TipoAsiento
 {
     Deposito = 1,
     Transferencia = 2,
-    Reverso = 3,
 }
 
 /// <summary>Una línea lleva débito o crédito, nunca los dos.</summary>

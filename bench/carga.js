@@ -20,12 +20,12 @@ export const options = {
 };
 
 export function setup() {
-  const r = http.post(`${API}/sesiones`, JSON.stringify({ alias: 'ana', clave: __ENV.CLAVE }), {
+  const r = http.post(`${API}/api/sesiones`, JSON.stringify({ alias: 'ana', clave: __ENV.CLAVE }), {
     headers: { 'Content-Type': 'application/json' },
   });
   if (r.status !== 200) throw new Error(`No se pudo iniciar sesión: ${r.status}`);
   const token = r.json('token');
-  const cuentas = http.get(`${API}/cuentas?limite=200`, { headers: { Authorization: `Bearer ${token}` } });
+  const cuentas = http.get(`${API}/api/cuentas?limite=200`, { headers: { Authorization: `Bearer ${token}` } });
   return { token, cuentas: cuentas.json().map((c) => c.id) };
 }
 
@@ -36,7 +36,7 @@ export default function ({ token, cuentas }) {
   if (Math.random() < 0.8) {
     const mes = 1 + Math.floor(Math.random() * 11);
     const mm = String(mes).padStart(2, '0');
-    const r = http.get(`${API}/cuentas/${alguna(cuentas)}/estado?desde=2026-${mm}-01&hasta=2026-${mm}-28`, {
+    const r = http.get(`${API}/api/cuentas/${alguna(cuentas)}/estado?desde=2026-${mm}-01&hasta=2026-${mm}-28`, {
       headers, tags: { ruta: 'estado' },
     });
     check(r, { 'estado 200': (x) => x.status === 200 });
@@ -46,7 +46,7 @@ export default function ({ token, cuentas }) {
   const origen = alguna(cuentas);
   const destino = alguna(cuentas.filter((c) => c !== origen));
   headers['Idempotency-Key'] = `k6-${Date.now()}-${exec.vu.idInTest}-${exec.vu.iterationInScenario}`;
-  const r = http.post(`${API}/transferencias`,
+  const r = http.post(`${API}/api/transferencias`,
     JSON.stringify({ origenId: origen, destinoId: destino, monto: 1.25, descripcion: 'Carga' }),
     { headers, tags: { ruta: 'transferencia' } });
   if (check(r, { 'transferencia 201': (x) => x.status === 201 })) hechas.add(1);

@@ -22,6 +22,61 @@ namespace Quipu.Api.Datos.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Quipu.Api.Alertas.Alerta", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("CreadaEl")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("DecididaPor")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Modelo")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SinVeredictoPorque")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Situacion")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TransferenciaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Veredicto")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Situacion");
+
+                    b.HasIndex("TransferenciaId")
+                        .IsUnique();
+
+                    b.ToTable("Alertas");
+                });
+
             modelBuilder.Entity("Quipu.Api.Eventos.Evento", b =>
                 {
                     b.Property<long>("Id")
@@ -242,6 +297,10 @@ namespace Quipu.Api.Datos.Migraciones
                     b.Property<long>("DestinoId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("Dispositivo")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<byte[]>("HuellaPedido")
                         .IsRequired()
                         .HasColumnType("binary(32)");
@@ -264,6 +323,15 @@ namespace Quipu.Api.Datos.Migraciones
                         .IsUnique();
 
                     b.ToTable("Transferencias");
+                });
+
+            modelBuilder.Entity("Quipu.Api.Alertas.Alerta", b =>
+                {
+                    b.HasOne("Quipu.Api.Transferencias.Transferencia", null)
+                        .WithOne()
+                        .HasForeignKey("Quipu.Api.Alertas.Alerta", "TransferenciaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Quipu.Api.Libro.Cuenta", b =>
