@@ -16,18 +16,22 @@ servicios.AddDbContext<QuipuDb>(o => o.UseSqlServer(
 servicios.AddSingleton(TimeProvider.System);
 servicios.AddScoped<LibroMayor>();
 servicios.AddScoped<Auditoria>();
+servicios.AddScoped<EstadosDeCuenta>();
 servicios.AddScoped<Transferencias>();
 servicios.AddSingleton<IDestinoDeEventos, DestinoRegistro>();
 servicios.AddHostedService<Despachador>();
 servicios.AgregarSeguridad(constructor.Configuration);
 servicios.AddValidation();
 servicios.AddProblemDetails();
+// En desarrollo, un dato ilegible lanzaría una excepción y saldría como 500. Debe ser 400 en todas partes.
+servicios.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 servicios.AddExceptionHandler<TraductorDeErrores>();
 servicios.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 var app = constructor.Build();
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

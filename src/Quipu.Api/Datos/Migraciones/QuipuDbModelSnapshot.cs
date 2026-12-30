@@ -164,6 +164,10 @@ namespace Quipu.Api.Datos.Migraciones
 
                     b.HasIndex("CuentaId");
 
+                    b.HasIndex("CuentaId", "RegistradoEl", "AsientoId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CuentaId", "RegistradoEl", "AsientoId"), new[] { "Debito", "Credito", "SaldoPosterior" });
+
                     b.ToTable("Movimientos", t =>
                         {
                             t.HasCheckConstraint("CK_Movimientos_UnLado", "(Debito > 0 AND Credito = 0) OR (Debito = 0 AND Credito > 0)");

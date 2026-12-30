@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Imagen sin consola ni gestor de paquetes y con usuario sin privilegios. "extra" trae ICU, que SqlClient exige. -->
+    <ContainerRepository>quipu-api</ContainerRepository>
+    <ContainerFamily>noble-chiseled-extra</ContainerFamily>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Quipu.Pruebas" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

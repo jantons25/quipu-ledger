@@ -63,6 +63,13 @@ public static class Rutas
                 .ToListAsync(ct);
         });
 
+        app.MapGet("/cuentas/{id:long}/estado", async (
+            long id, DateOnly desde, DateOnly hasta, ClaimsPrincipal quien, QuipuDb db, EstadosDeCuenta estados,
+            CancellationToken ct) =>
+            await Visibles(db, quien).AnyAsync(c => c.Id == id, ct)
+                ? await estados.ObtenerAsync(id, desde, hasta, ct)
+                : throw new CuentaInexistenteException(id));
+
         app.MapPost("/depositos", async (Depositar pedido, QuipuDb db, LibroMayor libro, CancellationToken ct) =>
         {
             var asiento = await db.EnTransaccionAsync(async ct =>

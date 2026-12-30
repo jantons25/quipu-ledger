@@ -92,8 +92,15 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
         db.Transferencias.Add(transferencia);
         await db.SaveChangesAsync(ct);
 
-        await ExigirAsync(pedido.OrigenId, c => c.UsuarioId == usuarioId, ct);
-        await ExigirAsync(pedido.DestinoId, c => !c.EsDeSistema, ct);
+        var permitidas = await db.Cuentas
+            .Where(c => (c.Id == pedido.OrigenId && c.UsuarioId == usuarioId) || (c.Id == pedido.DestinoId && !c.EsDeSistema))
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+        foreach (var id in new[] { pedido.OrigenId, pedido.DestinoId }.Except(permitidas))
+        {
+            throw new CuentaInexistenteException(id);
+        }
+
         var asiento = await libro.RegistrarAsync(
             TipoAsiento.Transferencia,
             pedido.Descripcion,
@@ -103,15 +110,6 @@ public sealed class Transferencias(QuipuDb db, LibroMayor libro, TimeProvider re
         db.Eventos.Add(Evento.De("transferencia.hecha", VistaTransferencia.De(transferencia), asiento.RegistradoEl));
         await db.SaveChangesAsync(ct);
         return transferencia;
-    }
-
-    private async Task ExigirAsync(
-        long cuentaId, System.Linq.Expressions.Expression<Func<Cuenta, bool>> condicion, CancellationToken ct)
-    {
-        if (!await db.Cuentas.Where(c => c.Id == cuentaId).AnyAsync(condicion, ct))
-        {
-            throw new CuentaInexistenteException(cuentaId);
-        }
     }
 
     private async Task<Transferencia?> BuscarAsync(

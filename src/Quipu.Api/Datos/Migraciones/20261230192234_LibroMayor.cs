@@ -14,6 +14,12 @@ namespace Quipu.Api.Datos.Migraciones
             // La verificación criptográfica del libro lee en aislamiento de instantánea.
             migrationBuilder.Sql("ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON", suppressTransaction: true);
 
+            // Leer sin esperar a quien escribe. Azure SQL ya viene así: se activa para probar lo mismo que se publica.
+            migrationBuilder.Sql("""
+                IF (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID()) = 0
+                    ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE
+                """, suppressTransaction: true);
+
             // EF no sabe crear tablas de libro mayor, por eso van en SQL. APPEND_ONLY hace que el motor
             // rechace UPDATE y DELETE, incluso del administrador.
             migrationBuilder.Sql("""

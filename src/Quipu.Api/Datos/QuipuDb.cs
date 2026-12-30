@@ -64,6 +64,10 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
         modelBuilder.Entity<Movimiento>(m =>
         {
             m.HasKey(x => new { x.AsientoId, x.CuentaId });
+            // Para el estado de cuenta: trae todo lo que necesita sin volver a la tabla.
+            m.HasIndex(x => new { x.CuentaId, x.RegistradoEl, x.AsientoId })
+                .IncludeProperties(x => new { x.Debito, x.Credito, x.SaldoPosterior });
+            m.HasIndex(x => x.CuentaId);
             m.HasOne<Cuenta>().WithMany().HasForeignKey(x => x.CuentaId).OnDelete(DeleteBehavior.Restrict);
             m.ToTable(t => t.HasCheckConstraint(
                 "CK_Movimientos_UnLado", "(Debito > 0 AND Credito = 0) OR (Debito = 0 AND Credito > 0)"));
