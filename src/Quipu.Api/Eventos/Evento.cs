@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace Quipu.Api.Eventos;
@@ -13,6 +14,8 @@ public sealed class Evento
     public long Id { get; private set; }
     public string Tipo { get; private set; } = "";
     public string Cuerpo { get; private set; } = "";
+    /// <summary>Une la entrega con el pedido que la causó, aunque ocurra minutos después.</summary>
+    public string? Traza { get; private set; }
     public DateTimeOffset CreadoEl { get; private set; }
     public DateTimeOffset ProximoIntentoEl { get; private set; }
     public DateTimeOffset? EntregadoEl { get; private set; }
@@ -23,6 +26,7 @@ public sealed class Evento
     {
         Tipo = tipo,
         Cuerpo = JsonSerializer.Serialize(cuerpo, JsonSerializerOptions.Web),
+        Traza = Activity.Current?.Id,
         CreadoEl = ahora,
         ProximoIntentoEl = ahora,
     };

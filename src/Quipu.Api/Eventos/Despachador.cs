@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Quipu.Api.Datos;
 
@@ -51,6 +52,8 @@ public sealed class Despachador(
             """).AsNoTracking().ToListAsync(ct);
         foreach (var evento in lote.OrderBy(e => e.Id))
         {
+            using var tramo = Observabilidad.Fuente.StartActivity("entregar evento", ActivityKind.Producer, evento.Traza);
+            tramo?.SetTag("evento.id", evento.Id);
             try
             {
                 await destino.EnviarAsync(evento, ct);
@@ -59,6 +62,7 @@ public sealed class Despachador(
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                tramo?.SetStatus(ActivityStatusCode.Error, e.Message);
                 log.LogWarning(e, "Falló el intento {Intento} del evento {Id}", evento.Intentos, evento.Id);
                 // 2, 4, 8… segundos, con una hora de máximo.
                 var espera = TimeSpan.FromSeconds(Math.Min(3600, Math.Pow(2, Math.Min(evento.Intentos, 12))));

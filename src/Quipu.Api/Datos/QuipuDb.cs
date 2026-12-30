@@ -57,6 +57,7 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
         modelBuilder.Entity<Evento>(e =>
         {
             e.Property(x => x.Tipo).HasMaxLength(60);
+            e.Property(x => x.Traza).HasMaxLength(55).IsUnicode(false);
             e.Property(x => x.UltimoError).HasMaxLength(500);
             // Solo indexa lo pendiente: no crece con la historia.
             e.HasIndex(x => x.ProximoIntentoEl).HasFilter("EntregadoEl IS NULL");

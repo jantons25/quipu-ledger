@@ -54,6 +54,11 @@ namespace Quipu.Api.Datos.Migraciones
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<string>("Traza")
+                        .HasMaxLength(55)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(55)");
+
                     b.Property<string>("UltimoError")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");

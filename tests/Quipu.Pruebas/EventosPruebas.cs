@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,24 @@ public sealed class EventosPruebas(Entorno entorno)
     [Fact]
     public async Task Cada_transferencia_hecha_deja_un_evento_y_las_rechazadas_ninguno() =>
         Assert.Equal(3, (await TransferirAsync(3)).Count);
+
+    [Fact]
+    public async Task La_entrega_sigue_la_traza_del_pedido()
+    {
+        using var oyente = new ActivityListener
+        {
+            ShouldListenTo = f => f.Name == Quipu.Api.Observabilidad.Fuente.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+        };
+        ActivitySource.AddActivityListener(oyente);
+        var id = (await TransferirAsync(1)).Single();
+        var guardada = (await LeerAsync(id)).Traza;
+        Assert.NotNull(guardada);
+        var vistas = new ConcurrentDictionary<long, string?>();
+        var destino = new DestinoDePrueba { Antes = e => { vistas[e.Id] = Activity.Current?.ParentId; return Task.CompletedTask; } };
+        await VaciarAsync(Nuevo(destino, new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(2))));
+        Assert.Equal(guardada, vistas[id]);
+    }
 
     [Fact]
     public async Task Varios_despachadores_no_entregan_dos_veces()

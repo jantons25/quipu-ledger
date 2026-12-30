@@ -108,6 +108,37 @@ public sealed class SeguridadPruebas(Entorno entorno)
     }
 
     [Fact]
+    public async Task El_limite_general_es_por_persona()
+    {
+        var ana = await entorno.EntrarAsync(Rol.Cliente);
+        var luis = await entorno.EntrarAsync(Rol.Cliente);
+        await using var estricto = entorno.WithWebHostBuilder(b => b.UseSetting("Seguridad:PedidosPorMinuto", "3"));
+        async Task<List<HttpStatusCode>> PedirAsync(HttpClient quien, int veces)
+        {
+            var http = estricto.CreateClient();
+            http.DefaultRequestHeaders.Authorization = quien.DefaultRequestHeaders.Authorization;
+            var codigos = new List<HttpStatusCode>();
+            for (var i = 0; i < veces; i++)
+            {
+                codigos.Add((await http.GetAsync("/cuentas")).StatusCode);
+            }
+
+            return codigos;
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await PedirAsync(ana, 4))[3]);
+        Assert.All(await PedirAsync(luis, 3), c => Assert.Equal(HttpStatusCode.OK, c));
+    }
+
+    [Fact]
+    public async Task La_documentacion_es_publica_y_describe_la_clave_de_idempotencia()
+    {
+        var http = entorno.CreateClient();
+        Assert.Contains("Idempotency-Key", await http.GetStringAsync("/openapi/v1.json"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/docs/")).StatusCode);
+    }
+
+    [Fact]
     public void Sin_una_clave_larga_no_arranca() =>
         Assert.Throws<InvalidOperationException>(() => new OpcionesJwt { Clave = "corta" }.Llave());
 

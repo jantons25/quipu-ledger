@@ -1,0 +1,47 @@
+# Se lanza a mano. Requiere una identidad federada de Azure (sin contraseñas guardadas) y estos secretos:
+# AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, JWT_CLAVE, DEMO_CLAVE y, si se usa centinela,
+# CENTINELA_SECRETO. Variables: AZURE_GRUPO y, opcional, CENTINELA_URL.
+name: Publicar
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+concurrency: publicar
+jobs:
+  azure:
+    runs-on: ubuntu-latest
+    env:
+      DUENO: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Imagen
+        id: imagen
+        run: |
+          repositorio="${DUENO,,}/quipu-api"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$DUENO" --password-stdin
+          dotnet publish src/Quipu.Api -c Release --os linux --arch x64 -t:PublishContainer \
+            -p:ContainerRegistry=ghcr.io -p:ContainerRepository="$repositorio" -p:ContainerImageTag="$GITHUB_SHA"
+          echo "nombre=ghcr.io/$repositorio:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Desplegar
+        run: |
+          az deployment group create -g "$GRUPO" -f infra/main.bicep --query properties.outputs.direccion.value -o tsv \
+            -p imagen="$IMAGEN" claveJwt="$JWT" claveDemo="$DEMO" centinelaUrl="$CENTINELA_URL" centinelaSecreto="$CENTINELA_SECRETO"
+        env:
+          GRUPO: ${{ vars.AZURE_GRUPO }}
+          IMAGEN: ${{ steps.imagen.outputs.nombre }}
+          JWT: ${{ secrets.JWT_CLAVE }}
+          DEMO: ${{ secrets.DEMO_CLAVE }}
+          CENTINELA_URL: ${{ vars.CENTINELA_URL }}
+          CENTINELA_SECRETO: ${{ secrets.CENTINELA_SECRETO }}

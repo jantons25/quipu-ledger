@@ -43,10 +43,19 @@ public static class Configuracion
             .AddPolicy(SoloCliente, p => p.RequireRole(nameof(Rol.Cliente)))
             .AddPolicy(SoloOperador, p => p.RequireRole(nameof(Rol.Operador)))
             .AddPolicy(SoloAuditor, p => p.RequireRole(nameof(Rol.Auditor)));
+        var general = configuracion.GetValue("Seguridad:PedidosPorMinuto", 0);
         var maximo = configuracion.GetValue("Seguridad:IntentosPorMinuto", 10);
         servicios.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            if (general > 0)
+            {
+                o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        $"{http.User.FindFirst("sub")?.Value}|{http.Connection.RemoteIpAddress}",
+                        _ => new() { PermitLimit = general, Window = TimeSpan.FromMinutes(1) }));
+            }
+
             o.AddPolicy(Intentos, http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "",
                 _ => new() { PermitLimit = maximo, Window = TimeSpan.FromMinutes(1) }));
