@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Quipu.Api;
 using Quipu.Api.Datos;
+using Quipu.Api.Eventos;
 using Quipu.Api.Libro;
+using Quipu.Api.Seguridad;
+using Quipu.Api.Transferencias;
 
 var constructor = WebApplication.CreateBuilder(args);
 var servicios = constructor.Services;
@@ -13,6 +16,10 @@ servicios.AddDbContext<QuipuDb>(o => o.UseSqlServer(
 servicios.AddSingleton(TimeProvider.System);
 servicios.AddScoped<LibroMayor>();
 servicios.AddScoped<Auditoria>();
+servicios.AddScoped<Transferencias>();
+servicios.AddSingleton<IDestinoDeEventos, DestinoRegistro>();
+servicios.AddHostedService<Despachador>();
+servicios.AgregarSeguridad(constructor.Configuration);
 servicios.AddValidation();
 servicios.AddProblemDetails();
 servicios.AddExceptionHandler<TraductorDeErrores>();
@@ -21,14 +28,21 @@ servicios.ConfigureHttpJsonOptions(o =>
 
 var app = constructor.Build();
 app.UseExceptionHandler();
-app.MapGet("/salud", () => new { estado = "ok" });
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet("/salud", () => new { estado = "ok" }).AllowAnonymous();
+app.MapearSesiones();
 app.MapearCuentas();
+app.MapearTransferencias();
 app.MapearAuditoria();
 
 if (args.Contains("--migrar"))
 {
     await using var ambito = app.Services.CreateAsyncScope();
-    await ambito.ServiceProvider.GetRequiredService<QuipuDb>().Database.MigrateAsync();
+    var db = ambito.ServiceProvider.GetRequiredService<QuipuDb>();
+    await db.Database.MigrateAsync();
+    await db.SembrarDemoAsync(constructor.Configuration["Demo:Clave"], default);
     return;
 }
 

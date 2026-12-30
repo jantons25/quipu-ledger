@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Quipu.Api.Libro;
+using Quipu.Api.Transferencias;
 
 namespace Quipu.Api;
 
@@ -17,6 +18,7 @@ internal sealed class TraductorDeErrores(IProblemDetailsService problemas) : IEx
         {
             CuentaInexistenteException => StatusCodes.Status404NotFound,
             SaldoInsuficienteException => StatusCodes.Status409Conflict,
+            ClaveReutilizadaException => StatusCodes.Status422UnprocessableEntity,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
         return await problemas.TryWriteAsync(new()

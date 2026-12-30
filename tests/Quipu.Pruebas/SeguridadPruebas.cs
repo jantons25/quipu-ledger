@@ -1,0 +1,116 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using Quipu.Api.Libro;
+using Quipu.Api.Seguridad;
+
+namespace Quipu.Pruebas;
+
+public sealed class SeguridadPruebas(Entorno entorno)
+{
+    [Theory]
+    [InlineData("GET", "/cuentas")]
+    [InlineData("GET", "/cuentas/3")]
+    [InlineData("GET", "/cuentas/3/movimientos")]
+    [InlineData("POST", "/cuentas")]
+    [InlineData("POST", "/depositos")]
+    [InlineData("POST", "/transferencias")]
+    [InlineData("GET", "/auditoria/cuadre")]
+    [InlineData("POST", "/auditoria/sellos")]
+    public async Task Sin_sesion_no_se_entra(string metodo, string ruta)
+    {
+        var r = await entorno.CreateClient().SendAsync(new HttpRequestMessage(new(metodo), ruta));
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cada_rol_hace_solo_lo_suyo()
+    {
+        var cliente = await entorno.EntrarAsync(Rol.Cliente);
+        var operador = await entorno.EntrarAsync(Rol.Operador);
+        var auditor = await entorno.EntrarAsync(Rol.Auditor);
+        var cuenta = await cliente.AbrirAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.DepositarAsync(cuenta, 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await auditor.DepositarAsync(cuenta, 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync("/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await operador.GetAsync("/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync("/auditoria/cuadre")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync($"/cuentas/{cuenta}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_cuenta_ajena_parece_no_existir()
+    {
+        var ana = await entorno.EntrarAsync(Rol.Cliente);
+        var luis = await entorno.EntrarAsync(Rol.Cliente);
+        var deAna = await ana.AbrirAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/cuentas/{deAna}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await luis.GetAsync($"/cuentas/{deAna}/movimientos")).StatusCode);
+        Assert.Empty(await (await luis.GetAsync("/cuentas")).LeerAsync<List<VistaCuenta>>());
+        Assert.Equal(deAna, Assert.Single(await (await ana.GetAsync("/cuentas")).LeerAsync<List<VistaCuenta>>()).Id);
+    }
+
+    [Theory]
+    [InlineData("otra-clave-que-tambien-tiene-32-bytes", 30, "quipu-ledger")]
+    [InlineData(Entorno.ClaveJwt, -5, "quipu-ledger")]
+    [InlineData(Entorno.ClaveJwt, 30, "otro-emisor")]
+    public async Task Un_token_falso_o_vencido_no_sirve(string clave, int minutos, string emisor)
+    {
+        var ahora = DateTime.UtcNow;
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = emisor,
+            Audience = "quipu-ledger",
+            NotBefore = ahora.AddHours(-1),
+            Expires = ahora.AddMinutes(minutos),
+            Subject = new ClaimsIdentity([new("sub", "1"), new("rol", nameof(Rol.Auditor))]),
+            SigningCredentials = new(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(clave)), "HS256"),
+        });
+        var http = entorno.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/auditoria/cuadre")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Clave_mala_y_usuario_inexistente_responden_igual()
+    {
+        await entorno.UsarDbAsync(async db =>
+        {
+            db.Usuarios.Add(Usuario.Crear("pedro.real", "Pedro", Rol.Cliente, Entorno.Clave));
+            return await db.SaveChangesAsync();
+        });
+        var http = entorno.CreateClient();
+        var mala = await http.PostAsJsonAsync("/sesiones", new IniciarSesion("pedro.real", "no-es-esta-clave"));
+        var nadie = await http.PostAsJsonAsync("/sesiones", new IniciarSesion("no.existe", "no-es-esta-clave"));
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized), (mala.StatusCode, nadie.StatusCode));
+        Assert.Equal(await TituloAsync(mala), await TituloAsync(nadie));
+        Assert.True((await http.PostAsJsonAsync("/sesiones", new IniciarSesion(" Pedro.Real ", Entorno.Clave))).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Los_intentos_tienen_limite()
+    {
+        await using var estricto = entorno.WithWebHostBuilder(b => b.UseSetting("Seguridad:IntentosPorMinuto", "3"));
+        var http = estricto.CreateClient();
+        var codigos = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++)
+        {
+            codigos.Add((await http.PostAsJsonAsync("/sesiones", new IniciarSesion("x", "y"))).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, codigos[3]);
+        Assert.DoesNotContain(HttpStatusCode.TooManyRequests, codigos[..3]);
+    }
+
+    [Fact]
+    public void Sin_una_clave_larga_no_arranca() =>
+        Assert.Throws<InvalidOperationException>(() => new OpcionesJwt { Clave = "corta" }.Llave());
+
+    private static async Task<string?> TituloAsync(HttpResponseMessage r) =>
+        (await r.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Detail;
+}

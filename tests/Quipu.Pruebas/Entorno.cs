@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -6,8 +7,12 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Quipu.Api.Datos;
+using Quipu.Api.Eventos;
 using Quipu.Api.Libro;
+using Quipu.Api.Seguridad;
+using Quipu.Api.Transferencias;
 using Testcontainers.MsSql;
 
 [assembly: AssemblyFixture(typeof(Quipu.Pruebas.Entorno))]
@@ -24,6 +29,9 @@ public sealed class Entorno : WebApplicationFactory<Program>, IAsyncLifetime
     {
         Converters = { new JsonStringEnumConverter() },
     };
+
+    public const string ClaveJwt = "clave-de-pruebas-de-mas-de-32-bytes!";
+    public const string Clave = "clave-de-prueba";
 
     private readonly string _base = $"Quipu_{Guid.NewGuid():N}";
     private MsSqlContainer? _contenedor;
@@ -49,8 +57,43 @@ public sealed class Entorno : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    /// <summary>Lo que «recibió» el otro sistema. Las pruebas entregan los eventos a mano.</summary>
+    public DestinoDePrueba Destino { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Quipu", Conexion);
+        builder.UseSetting("Jwt:Clave", ClaveJwt);
+        builder.UseSetting("Seguridad:IntentosPorMinuto", "100000");
+        builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        builder.ConfigureServices(s =>
+        {
+            s.Remove(s.Single(x => x.ImplementationType == typeof(Despachador)));
+            s.AddSingleton<Despachador>();
+            s.Replace(ServiceDescriptor.Singleton<IDestinoDeEventos>(Destino));
+        });
+    }
+
+    public async Task<HttpClient> EntrarAsync(Rol rol)
+    {
+        var alias = $"u{Guid.NewGuid():N}";
+        await UsarDbAsync(async db =>
+        {
+            db.Usuarios.Add(Usuario.Crear(alias, "Persona de prueba", rol, Clave));
+            return await db.SaveChangesAsync();
+        });
+        var http = CreateClient();
+        var sesion = await (await http.PostAsJsonAsync("/sesiones", new IniciarSesion(alias, Clave))).LeerAsync<Sesion>();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", sesion.Token);
+        return http;
+    }
+
+    public async Task CuadraAsync()
+    {
+        var cuadre = await UsarDbAsync(db => new Auditoria(db).CuadrarAsync(default));
+        Assert.True(cuadre.Cuadra, cuadre.ToString());
+        Assert.True(cuadre.Debitos > 0);
+    }
 
     public async Task<T> UsarDbAsync<T>(Func<QuipuDb, Task<T>> trabajo)
     {
@@ -87,6 +130,22 @@ public sealed class Entorno : WebApplicationFactory<Program>, IAsyncLifetime
     }
 }
 
+public sealed class DestinoDePrueba : IDestinoDeEventos
+{
+    public ConcurrentQueue<Evento> Recibidos { get; } = new();
+    public Func<Evento, Task>? Antes { get; set; }
+
+    public async Task EnviarAsync(Evento evento, CancellationToken ct)
+    {
+        if (Antes is not null)
+        {
+            await Antes(evento);
+        }
+
+        Recibidos.Enqueue(evento);
+    }
+}
+
 public static class Ayudas
 {
     public static async Task<T> LeerAsync<T>(this HttpResponseMessage r)
@@ -95,21 +154,24 @@ public static class Ayudas
         return (await r.Content.ReadFromJsonAsync<T>(Entorno.Json))!;
     }
 
-    public static async Task<long> AbrirAsync(this HttpClient http, decimal saldo = 0, Moneda moneda = Moneda.PEN)
-    {
-        var cuenta = await (await http.PostAsJsonAsync("/cuentas", new AbrirCuenta("Ana Ríos", moneda), Entorno.Json))
-            .LeerAsync<VistaCuenta>();
-        if (saldo > 0)
-        {
-            (await http.DepositarAsync(cuenta.Id, saldo)).EnsureSuccessStatusCode();
-        }
+    public static async Task<long> AbrirAsync(this HttpClient cliente, Moneda moneda = Moneda.PEN) =>
+        (await (await cliente.PostAsJsonAsync("/cuentas", new AbrirCuenta(moneda), Entorno.Json))
+            .LeerAsync<VistaCuenta>()).Id;
 
-        return cuenta.Id;
-    }
-
-    public static Task<HttpResponseMessage> DepositarAsync(this HttpClient http, long cuenta, decimal monto) =>
-        http.PostAsJsonAsync("/depositos", new Depositar(cuenta, monto, "Depósito en caja"));
+    public static Task<HttpResponseMessage> DepositarAsync(this HttpClient operador, long cuenta, decimal monto) =>
+        operador.PostAsJsonAsync("/depositos", new Depositar(cuenta, monto, "Depósito en caja"));
 
     public static async Task<decimal> SaldoAsync(this HttpClient http, long cuenta) =>
         (await (await http.GetAsync($"/cuentas/{cuenta}")).LeerAsync<VistaCuenta>()).Saldo;
+
+    public static Task<HttpResponseMessage> TransferirAsync(
+        this HttpClient cliente, long origen, long destino, decimal monto, string? clave = null, string descripcion = "pago")
+    {
+        var pedido = new HttpRequestMessage(HttpMethod.Post, "/transferencias")
+        {
+            Content = JsonContent.Create(new Transferir(origen, destino, monto, descripcion)),
+        };
+        pedido.Headers.Add(Quipu.Api.Transferencias.Rutas.Encabezado, clave ?? Guid.NewGuid().ToString());
+        return cliente.SendAsync(pedido);
+    }
 }

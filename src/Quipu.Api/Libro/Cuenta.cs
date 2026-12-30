@@ -21,6 +21,8 @@ public sealed class Cuenta
     private Cuenta() { }
 
     public long Id { get; private set; }
+    /// <summary>Vacío solo en las cuentas de sistema.</summary>
+    public long? UsuarioId { get; private set; }
     public string Titular { get; private set; } = "";
     public Moneda Moneda { get; private set; }
     public Naturaleza Naturaleza { get; private set; }
@@ -32,8 +34,9 @@ public sealed class Cuenta
     public decimal Saldo { get; private set; }
     public DateTimeOffset AbiertaEl { get; private set; }
 
-    public static Cuenta DeCliente(string titular, Moneda moneda, DateTimeOffset ahora) => new()
+    public static Cuenta DeCliente(long usuarioId, string titular, Moneda moneda, DateTimeOffset ahora) => new()
     {
+        UsuarioId = usuarioId,
         Titular = titular,
         Moneda = moneda,
         Naturaleza = Naturaleza.Acreedora,

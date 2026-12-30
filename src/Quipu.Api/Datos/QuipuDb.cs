@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Quipu.Api.Eventos;
 using Quipu.Api.Libro;
+using Quipu.Api.Seguridad;
+using Quipu.Api.Transferencias;
 
 namespace Quipu.Api.Datos;
 
@@ -8,11 +11,15 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
     public DbSet<Asiento> Asientos => Set<Asiento>();
     public DbSet<Movimiento> Movimientos => Set<Movimiento>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Transferencia> Transferencias => Set<Transferencia>();
+    public DbSet<Evento> Eventos => Set<Evento>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(19, 2);
         configurationBuilder.Properties<DateTimeOffset>().HavePrecision(3);
+        configurationBuilder.DefaultTypeMapping<decimal>().HasPrecision(38, 2); // Sumas de la auditoría.
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -21,6 +28,7 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
         {
             c.Property(x => x.Titular).HasMaxLength(120);
             c.Property(x => x.Moneda).HasConversion<string>().HasMaxLength(3);
+            c.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             c.ToTable(t => t.HasCheckConstraint("CK_Cuentas_Saldo", "EsDeSistema = 1 OR Saldo >= 0"));
         });
         modelBuilder.Entity<Asiento>(a =>
@@ -29,6 +37,29 @@ public sealed class QuipuDb(DbContextOptions<QuipuDb> opciones) : DbContext(opci
             a.HasMany(x => x.Movimientos).WithOne().HasForeignKey(m => m.AsientoId)
                 .OnDelete(DeleteBehavior.Restrict);
             a.Navigation(x => x.Movimientos).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        modelBuilder.Entity<Usuario>(u =>
+        {
+            u.Property(x => x.Alias).HasMaxLength(60);
+            u.Property(x => x.Nombre).HasMaxLength(120);
+            u.Property(x => x.ResumenClave).HasMaxLength(200);
+            u.HasIndex(x => x.Alias).IsUnique();
+        });
+        modelBuilder.Entity<Transferencia>(t =>
+        {
+            t.Property(x => x.Clave).HasMaxLength(100).UseCollation("Latin1_General_100_BIN2");
+            t.Property(x => x.HuellaPedido).HasColumnType("binary(32)");
+            t.Property(x => x.Descripcion).HasMaxLength(200);
+            t.HasIndex(x => new { x.UsuarioId, x.Clave }).IsUnique();
+            t.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            t.HasOne<Asiento>().WithMany().HasForeignKey(x => x.AsientoId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Evento>(e =>
+        {
+            e.Property(x => x.Tipo).HasMaxLength(60);
+            e.Property(x => x.UltimoError).HasMaxLength(500);
+            // Solo indexa lo pendiente: no crece con la historia.
+            e.HasIndex(x => x.ProximoIntentoEl).HasFilter("EntregadoEl IS NULL");
         });
         modelBuilder.Entity<Movimiento>(m =>
         {
