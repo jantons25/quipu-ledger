@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Quipu.Api/Quipu.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Quipu.Pruebas/Quipu.Pruebas.csproj" />
+  </Folder>
+</Solution>

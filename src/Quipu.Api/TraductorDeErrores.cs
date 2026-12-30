@@ -1,0 +1,28 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Quipu.Api.Libro;
+
+namespace Quipu.Api;
+
+/// <summary>Las reglas de negocio se explican; cualquier otro error sale como un 500 sin detalles.</summary>
+internal sealed class TraductorDeErrores(IProblemDetailsService problemas) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception error, CancellationToken ct)
+    {
+        if (error is not ReglaException regla)
+        {
+            return false;
+        }
+
+        http.Response.StatusCode = regla switch
+        {
+            CuentaInexistenteException => StatusCodes.Status404NotFound,
+            SaldoInsuficienteException => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status422UnprocessableEntity,
+        };
+        return await problemas.TryWriteAsync(new()
+        {
+            HttpContext = http,
+            ProblemDetails = { Title = regla.Message, Status = http.Response.StatusCode },
+        });
+    }
+}

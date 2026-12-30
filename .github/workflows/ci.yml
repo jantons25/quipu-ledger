@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+      - run: dotnet build -c Release
+      - run: dotnet format --verify-no-changes --no-restore
+      # El modelo y las migraciones tienen que decir lo mismo.
+      - run: dotnet ef migrations has-pending-model-changes --project src/Quipu.Api -c QuipuDb --configuration Release --no-build
+        env:
+          ConnectionStrings__Quipu: Server=no-se-usa
+          Jwt__Clave: solo-para-que-arranque-en-la-revision
+      # Testcontainers levanta el SQL Server.
+      - run: dotnet test -c Release --no-build
