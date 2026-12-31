@@ -18,7 +18,8 @@ export function trenzar(estado: Estado): Cordon[] {
   return [...dias.values()].sort((a, b) => a.dia - b.dia);
 }
 
-const ALTO = 96;
+const ALTO = 176;
+const MINIMO = 20;
 const MAXIMO_NUDOS = 7;
 
 /** El mes como un quipu: un cordón por día, abonos hacia arriba, cargos hacia abajo, un nudo por movimiento. */
@@ -27,19 +28,19 @@ const MAXIMO_NUDOS = 7;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <figure>
-      <svg viewBox="0 0 760 240" role="img" [attr.aria-label]="resumen()">
-        <path class="madre" d="M8 118 C 190 112, 380 124, 752 118" />
+      <svg viewBox="0 0 760 236" role="img" [attr.aria-label]="resumen()">
+        <path class="madre" [attr.d]="madre()" />
         @for (c of cordones(); track c.clave) {
           <g [class]="c.clase">
             <title>{{ c.titulo }}</title>
             <path class="hilo" [attr.d]="c.trazo" />
-            @for (y of c.nudos; track $index) {
-              <ellipse [attr.cx]="c.x" [attr.cy]="y" rx="4.6" ry="3.4" />
+            @for (n of c.nudos; track $index) {
+              <ellipse [attr.cx]="n.x" [attr.cy]="n.y" rx="5" ry="3.7" />
             }
           </g>
         }
         @for (d of marcas(); track d.dia) {
-          <text [attr.x]="d.x" y="236">{{ d.dia }}</text>
+          <text [attr.x]="d.x" y="230">{{ d.dia }}</text>
         }
       </svg>
       <figcaption>
@@ -50,17 +51,23 @@ const MAXIMO_NUDOS = 7;
     </figure>
   `,
   styles: `
-    figure { margin: 0; background: var(--hoja); padding: 1rem; }
+    figure { margin: 0; }
     svg { display: block; width: 100%; height: auto; }
     path { fill: none; stroke-linecap: round; }
     .madre { stroke: var(--tinta); stroke-width: 5; }
-    .hilo { stroke: currentColor; stroke-width: 2.2; }
+    .hilo { stroke: currentColor; stroke-width: 2.4; }
     ellipse { fill: currentColor; }
     g { color: var(--cochinilla); }
     g.entra { color: var(--chilca); }
-    text { font-size: 12px; fill: var(--suave); text-anchor: middle; font-variant-numeric: tabular-nums; }
-    @media (max-width: 45rem) { text { font-size: 26px; } }
-    figcaption { color: var(--suave); margin-top: 0.5rem; max-width: 72ch; }
+    text { font-size: 10px; fill: var(--suave); text-anchor: middle; font-variant-numeric: tabular-nums; }
+    figcaption { color: var(--suave); font-size: 0.90625rem; margin-top: 0.75rem; max-width: 76ch; }
+    figcaption span { font-weight: 600; }
+    @media (max-width: 45rem) {
+      text { font-size: 26px; }
+      .madre { stroke-width: 9; }
+      .hilo { stroke-width: 4.4; }
+      ellipse { rx: 8.5px; ry: 6.5px; }
+    }
   `,
 })
 export class Quipu {
@@ -79,24 +86,41 @@ export class Quipu {
       en ${this.tramas().length} días con movimientos. El detalle está en la tabla.`;
   });
 
+  /** Los dos lados comparten escala: el eje se ubica donde quepan el día que más entró y el que más salió. */
+  private readonly escala = computed(() => {
+    const dias = this.tramas();
+    // Raíz cuadrada: un sueldo y un pasaje caben en el mismo dibujo.
+    const [sube, baja] = [Math.max(0, ...dias.map((d) => d.abono)), Math.max(0, ...dias.map((d) => d.cargo))].map(Math.sqrt);
+    const k = (ALTO - 2 * MINIMO) / (sube + baja || 1);
+    return { eje: 12 + MINIMO + k * sube, largo: (monto: number) => MINIMO + k * Math.sqrt(monto) };
+  });
+  readonly madre = computed(() => {
+    const y = this.escala().eje;
+    return `M8 ${y} C 190 ${y - 5}, 380 ${y + 5}, 752 ${y}`;
+  });
+
   readonly cordones = computed(() => {
     const dias = this.tramas();
-    // Logaritmo: un sueldo y un pasaje caben en el mismo dibujo.
-    const tope = Math.log1p(Math.max(1, ...dias.flatMap((d) => [d.abono, d.cargo])));
+    const { eje, largo: medir } = this.escala();
     return dias.flatMap((d) =>
       ([[d.abono, d.abonos, -1], [d.cargo, d.cargos, 1]] as const)
         .filter(([monto]) => monto > 0)
         .map(([monto, veces, lado]) => {
           const x = this.x(d.dia);
-          const largo = 22 + (ALTO - 22) * (Math.log1p(monto) / tope);
+          const largo = medir(monto);
+          const curva = d.dia % 2 ? -4 : 4;
+          const paso = Math.min(9.5, (largo - 12) / Math.min(veces, MAXIMO_NUDOS));
           const nudos = Math.min(veces, MAXIMO_NUDOS);
           return {
             clave: `${d.dia}${lado}`,
             clase: lado < 0 ? 'entra' : 'sale',
             x,
             titulo: `Día ${d.dia}: ${lado < 0 ? 'entró' : 'salió'} ${dinero(monto, this.moneda())} en ${veces} mov.`,
-            trazo: `M${x} 118 q ${lado * 3} ${(lado * largo) / 2} 0 ${lado * largo}`,
-            nudos: Array.from({ length: nudos }, (_, i) => 118 + lado * (largo - 4 - i * Math.min(9, (largo - 12) / nudos))),
+            trazo: `M${x} ${eje} q ${curva} ${(lado * largo) / 2} 0 ${lado * largo}`,
+            nudos: Array.from({ length: nudos }, (_, i) => {
+              const t = (largo - 7 - i * paso) / largo;
+              return { x: x + 2 * curva * t * (1 - t), y: eje + lado * largo * t };
+            }),
           };
         }),
     );

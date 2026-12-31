@@ -1,59 +1,52 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alerta, Api, Decision, Situacion, explicar } from '../api';
+import { Alerta, Api, Decision, explicar } from '../api';
+import { DECISION, Etiqueta, SITUACION } from '../etiqueta';
 import { CuandoPipe, DineroPipe } from '../formato';
 import { SesionActual } from '../sesion';
 
-const SITUACION: Record<Situacion, string> = {
-  PorEnviar: 'Por enviar al agente',
-  Investigando: 'El agente investiga',
-  EsperandoDecision: 'Espera una decisión',
-  Cerrada: 'Cerrada',
-};
-const DECISION: Record<Decision, string> = { Fraude: 'Fraude', Legitimo: 'Legítimo', NoConcluyente: 'No concluyente' };
-
 @Component({
   selector: 'app-alertas',
-  imports: [FormsModule, RouterLink, DineroPipe, CuandoPipe],
+  imports: [FormsModule, RouterLink, Etiqueta, DineroPipe, CuandoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pantalla">
       <h1>Alertas</h1>
-      <p>Pagos fuera de lo habitual. Un agente reúne las pruebas y propone; una persona decide.</p>
+      <p class="suave">Pagos fuera de lo habitual. Un agente reúne las pruebas y propone; una persona decide.</p>
       <p class="error" role="alert">{{ error() }}</p>
       @if (alertas(); as lista) {
         @if (lista.length) {
-          <div class="partes">
+          <div class="partes hoja">
             <ul aria-label="Lista de alertas">
               @for (a of lista; track a.id) {
                 <li>
-                  <button type="button" [class.pendiente]="a.situacion === 'EsperandoDecision'"
+                  <button type="button"
                     [attr.aria-pressed]="a.id === elegida()?.id" (click)="id.set(a.id); comentario.set('')">
-                    <strong class="numero">{{ a.monto | dinero }}</strong>
+                    <strong>{{ a.monto | dinero }}</strong>
                     <span>{{ a.origen }} a {{ a.destino }}</span>
-                    <span class="estado">{{ a.decision ? DECISION[a.decision] : SITUACION[a.situacion] }}</span>
+                    <app-etiqueta [alerta]="a" />
                   </button>
                 </li>
               }
             </ul>
             @if (elegida(); as a) {
               <article>
-                <h2>{{ a.motivo }}</h2>
-                <p>{{ a.origen }} envió {{ a.monto | dinero }} a {{ a.destino }} el {{ a.creadaEl | cuando }} con el texto
+                <header><h2>{{ a.monto | dinero }} de {{ a.origen }}</h2><app-etiqueta [alerta]="a" /></header>
+                <p>{{ a.motivo }}. Lo envió a {{ a.destino }} el {{ a.creadaEl | cuando }} con el texto
                   «{{ a.descripcion }}». <a [routerLink]="['/cuentas', a.origenId]">Ver la cuenta</a></p>
                 @if (a.veredicto; as v) {
                   <section>
-                    <h3>El agente propone: {{ DECISION[v.decision].toLowerCase() }}, con confianza {{ v.confianza }}</h3>
+                    <h3>El agente propone: {{ DECISION[v.decision].toLowerCase() }} <small>Confianza {{ v.confianza }}</small></h3>
                     @if (v.intentoDeManipulacion) {
                       <p class="error">Un texto de este pago intentó darle órdenes al agente.</p>
                     }
                     @if (a.modelo === 'simulado') {
-                      <p class="simulado">Propuesta de ejemplo: el agente está en modo simulado y no usa inteligencia artificial.</p>
+                      <p class="suave">Propuesta de ejemplo: el agente está en modo simulado y no usa inteligencia artificial.</p>
                     }
                     <p>{{ v.resumen }}</p>
                     <ul class="pruebas">
-                      @for (e of v.evidencias; track $index) { <li><span class="suave">{{ e.id }}</span> {{ e.porque }}</li> }
+                      @for (e of v.evidencias; track $index) { <li>{{ e.porque }} <span class="suave">{{ e.id }}</span></li> }
                     </ul>
                     @if (v.politicas.length) { <p class="suave">Políticas que aplicó: {{ v.politicas.join(', ') }}</p> }
                   </section>
@@ -87,29 +80,37 @@ const DECISION: Record<Decision, string> = { Fraude: 'Fraude', Legitimo: 'Legít
     </div>
   `,
   styles: `
-    .partes { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-    .partes > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 70vh; overflow-y: auto; }
+    .partes { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); overflow: hidden; }
+    .partes > ul { list-style: none; margin: 0; padding: 0; max-height: 78dvh; overflow-y: auto; border-right: 1px solid var(--raya); }
     .partes > ul button {
-      width: 100%; display: grid; gap: 0.1rem; text-align: left; font-weight: 400; background: var(--hoja); color: var(--tinta);
-      border-radius: 0; border-left: 5px solid var(--raya);
+      width: 100%; display: grid; justify-content: start; justify-items: start; gap: 0.3rem; padding: 0.9rem 1.25rem;
+      text-align: left; font-weight: 400; background: transparent; color: var(--tinta); border: 0; border-bottom: 1px solid var(--raya); border-radius: 0;
     }
-    .partes > ul button.pendiente { border-left-color: var(--qolle); }
-    .partes > ul button[aria-pressed='true'] { background: #dbe3f6; }
-    .partes strong.numero { text-align: left; }
-    .estado { color: var(--suave); }
-    article { background: var(--hoja); padding: clamp(1rem, 3vw, 1.75rem); display: grid; gap: 1.1rem; }
-    section { display: grid; gap: 0.7rem; }
-    h3 { font-size: 1rem; }
-    .simulado { background: #fbf1d3; padding: 0.6rem 0.8rem; }
-    .pruebas { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
-    form { display: grid; gap: 0.8rem; border-top: 1px solid var(--raya); padding-top: 1.1rem; }
+    .partes > ul button:hover { background: var(--fondo); }
+    .partes > ul button[aria-pressed='true'] { background: var(--bruma); }
+    .partes > ul button:focus-visible { outline-offset: -3px; }
+    .partes > ul strong { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    article { padding: clamp(1.1rem, 3vw, 2rem); display: grid; gap: 1.25rem; align-content: start; }
+    article header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
+    article h2 { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; }
+    article > p, li { overflow-wrap: anywhere; }
+    section { display: grid; gap: 0.8rem; }
+    h3 { font-size: 1.25rem; font-weight: 600; }
+    small { display: inline-block; font-size: 1rem; font-weight: 400; color: var(--suave); margin-left: 0.5rem; }
+    .pruebas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+    .pruebas li { position: relative; padding-left: 1.75rem; }
+    .pruebas li::before {
+      content: ''; position: absolute; left: 0; top: 0.2rem; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--anil);
+      background: radial-gradient(circle, var(--anil) 34%, transparent 38%);
+    }
+    form { display: grid; gap: 0.9rem; background: var(--fondo); border-radius: var(--r-hoja); padding: 1.25rem; }
     .botones { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     .fraude { background: var(--cochinilla); }
     .fraude:hover { background: #7f0f3c; }
-    .cierre { border-top: 1px solid var(--raya); padding-top: 1.1rem; }
-    @media (max-width: 45rem) {
+    .cierre { background: var(--fondo); border-radius: var(--r-hoja); padding: 1rem 1.25rem; }
+    @media (max-width: 56rem) {
       .partes { grid-template-columns: minmax(0, 1fr); }
-      .partes > ul { max-height: 14rem; }
+      .partes > ul { max-height: 15rem; border-right: 0; border-bottom: 1px solid var(--raya); }
     }
   `,
 })

@@ -14,7 +14,7 @@ import { SesionActual } from '../sesion';
       <h1>{{ rol === 'Cliente' ? 'Tus cuentas' : 'Cuentas de clientes' }}</h1>
 
       @if (rol === 'Auditor') {
-        <section class="revision">
+        <section class="revision hoja">
           <button type="button" [disabled]="ocupado()" (click)="comprobar()">Comprobar el libro</button>
           @if (cuadre(); as c) {
             @if (c.cuadra) {
@@ -28,12 +28,21 @@ import { SesionActual } from '../sesion';
         </section>
       }
 
-      @if (cuentas().length) {
+      @if (cuentas().length && rol === 'Cliente') {
+        <ul class="mias hoja">
+          @for (c of cuentas(); track c.id) {
+            <li>
+              <p><a [routerLink]="['/cuentas', c.id]">Cuenta N.º {{ c.id }}</a><span class="suave">En {{ c.moneda === 'PEN' ? 'soles' : 'dólares' }}</span></p>
+              <strong class="numero">{{ c.saldo | dinero: c.moneda }}</strong>
+            </li>
+          }
+        </ul>
+      } @else if (cuentas().length) {
         <div class="tabla">
           <table>
             <thead><tr>
               <th scope="col">Cuenta</th>
-              @if (rol !== 'Cliente') { <th scope="col">Titular</th> }
+              <th scope="col">Titular</th>
               <th scope="col" class="numero">Saldo</th>
               @if (rol === 'Operador') { <th scope="col">Depositar</th> }
             </tr></thead>
@@ -41,7 +50,7 @@ import { SesionActual } from '../sesion';
               @for (c of cuentas(); track c.id) {
                 <tr>
                   <td><a [routerLink]="['/cuentas', c.id]">N.º {{ c.id }}</a></td>
-                  @if (rol !== 'Cliente') { <td>{{ c.titular }}</td> }
+                  <td>{{ c.titular }}</td>
                   <td class="numero">{{ c.saldo | dinero: c.moneda }}</td>
                   @if (rol === 'Operador') {
                     <td>
@@ -56,10 +65,11 @@ import { SesionActual } from '../sesion';
             </tbody>
           </table>
         </div>
-        @if (hayMas()) { <div><button class="segundo" type="button" (click)="cargar()">Mostrar más</button></div> }
       } @else if (!ocupado()) {
         <p>{{ rol === 'Cliente' ? 'Todavía no tienes cuentas. Abre la primera.' : 'Ningún cliente abrió una cuenta todavía.' }}</p>
       }
+
+      @if (hayMas()) { <div><button class="segundo" type="button" (click)="cargar()">Mostrar más</button></div> }
 
       @if (rol === 'Cliente') {
         <div class="abrir">
@@ -74,8 +84,31 @@ import { SesionActual } from '../sesion';
   `,
   styles: `
     .abrir, .revision { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; }
+    .revision { padding: 1.1rem 1.25rem; }
+    .mias { list-style: none; margin: 0; padding: 0; }
+    .mias li {
+      position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 0.25rem 1rem; padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--raya);
+    }
+    .mias li:last-child { border-bottom: 0; }
+    .mias li:hover { background: var(--bruma); }
+    .mias li:first-child { border-radius: var(--r-hoja) var(--r-hoja) 0 0; }
+    .mias li:last-child { border-radius: 0 0 var(--r-hoja) var(--r-hoja); }
+    .mias li:only-child { border-radius: var(--r-hoja); }
+    .mias a { display: block; font-size: 1.0625rem; font-weight: 600; }
+    .mias a::after { content: ''; position: absolute; inset: 0; }
+    .mias strong { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.015em; }
+    td:nth-child(3) { font-weight: 600; }
     td form { display: flex; gap: 0.5rem; }
-    td input { width: 8rem; }
+    td input { width: 8rem; min-height: 2.75rem; }
+    @media (max-width: 45rem) {
+      thead { display: none; }
+      tr { display: grid; grid-template-columns: 4rem 1fr auto; border-bottom: 1px solid var(--raya); padding: 0.75rem 1rem; gap: 0.5rem; }
+      tbody tr:last-child { border-bottom: 0; }
+      td, td:first-child, td:last-child { padding: 0; border: 0; }
+      td:nth-child(4) { grid-column: 1 / -1; }
+      td input { flex: 1; min-width: 0; }
+    }
   `,
 })
 export class Cuentas {
