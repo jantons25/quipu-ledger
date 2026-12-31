@@ -4,7 +4,7 @@ A double-entry ledger and transfers API in .NET 10 and SQL Server 2025, with an 
 
 A *quipu* is the knotted cord the Incas used to keep accounts. The console draws each month as one: a cord per day, a knot per movement.
 
-![A suspicious payment with the agent's proposal , waiting for an operator](docs/img/alertas.jpg)
+![A suspicious payment with the agent's proposal, waiting for an operator](docs/img/alertas.jpg)
 
 ## What it guarantees, and how it is proven
 
@@ -42,7 +42,7 @@ No failed requests, and the ledger still balanced afterwards. [ADR 003](docs/adr
 
 ## Suspicious payments
 
-A payment far above the customer's habit, or a large first payment to someone, raises an alert. It is signed and sent to **centinela**, a separate AI agent in Python that investigates and proposes; an operator decides. The payment itself never waits for the agent, and alerts are retried if it is down.
+A payment far above the customer's habit, or a large first payment to someone, raises an alert. It is signed and sent to [centinela](https://github.com/jantons25/centinela), a separate AI agent in Python that investigates and proposes; an operator decides. The payment itself never waits for the agent, and alerts are retried if it is down.
 
 In the screenshot centinela runs in simulated mode, with no AI model behind it, and the console says so.
 
@@ -75,7 +75,6 @@ One deployable with a folder per module: `Libro` (ledger), `Transferencias`, `Ev
 - [ADR 001: append-only ledger tables](docs/adr/001-libro-inmutable.md)
 - [ADR 002: idempotency and outbox](docs/adr/002-idempotencia-y-eventos.md)
 - [ADR 003: covering index and row versioning](docs/adr/003-indice-y-lectura-por-versiones.md)
-
 - [ADR 004: Azure, scaled to zero](docs/adr/004-azure-que-se-apaga.md)
 - [ADR 005: alerts investigated by centinela](docs/adr/005-alertas-con-centinela.md)
 
@@ -88,3 +87,7 @@ One deployable with a folder per module: `Libro` (ledger), `Transferencias`, `Ev
 - The alert rules were not measured against real fraud.
 - The Azure template compiles, but it has not been deployed yet.
 - This is a portfolio project with invented data. It has not been reviewed for real money.
+
+## License
+
+[MIT](LICENSE)
