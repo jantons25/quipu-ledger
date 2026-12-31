@@ -15,13 +15,18 @@ import { DineroPipe } from '../formato';
         <section class="hecha hoja" role="status">
           <svg aria-hidden="true" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" /><path d="M12 20.5l5.5 5.5L28.5 15" /></svg>
           <h2>Enviaste {{ t.monto | dinero: moneda() }} a la cuenta N.º {{ t.destinoId }}</h2>
-          <p>Quedó registrada con el número {{ t.id }}.</p>
+          <dl class="ficha">
+            <div><dt>Salió de</dt><dd>Cuenta N.º {{ t.origenId }}</dd></div>
+            <div><dt>Descripción</dt><dd>{{ t.descripcion }}</dd></div>
+            <div><dt>Registro</dt><dd>N.º {{ t.id }}</dd></div>
+          </dl>
           <p><a [routerLink]="['/cuentas', t.origenId]">Ver los movimientos de tu cuenta</a></p>
           <div><button type="button" (click)="otra()">Hacer otra transferencia</button></div>
         </section>
       } @else {
         <div class="partes hoja">
           <form #f="ngForm" (ngSubmit)="enviar()">
+            <h2>Datos del pago</h2>
             <label>Desde tu cuenta
               <select name="origen" required [disabled]="dudosa()" [(ngModel)]="origen">
                 @for (c of cuentas(); track c.id) {
@@ -47,26 +52,30 @@ import { DineroPipe } from '../formato';
             }
             <p class="error" role="alert">{{ error() }}</p>
           </form>
-          <section class="resumen" aria-label="Resumen del pago">
+          <section class="resumen" aria-labelledby="t-resumen">
+            <h2 id="t-resumen">Resumen</h2>
             <p class="monto">Vas a enviar <strong>{{ monto() ?? 0 | dinero: moneda() }}</strong></p>
             <svg aria-hidden="true" viewBox="0 0 360 112">
               <path d="M24 24 C 40 110, 320 110, 336 24" /><circle cx="24" cy="24" r="9" /><circle cx="336" cy="24" r="9" />
               @if (completo()) { <ellipse cx="180" cy="88" rx="17" ry="12" /> }
             </svg>
-            <div class="puntas">
-              <p>Tu cuenta <strong>{{ origen() ? 'N.º ' + origen() : 'Elige una' }}</strong></p>
-              <p>Recibe <strong>{{ destino() ? 'N.º ' + destino() : 'Falta el número' }}</strong></p>
-            </div>
-            @if (queda() !== null) {
-              @if (queda()! < 0) {
-                <p class="queda">No te alcanza, faltan <strong>{{ -queda()! | dinero: moneda() }}</strong></p>
-              } @else {
-                <p class="queda">Te quedará <strong>{{ queda()! | dinero: moneda() }}</strong></p>
+            <dl class="ficha">
+              <div><dt>Sale de</dt><dd>{{ origen() ? 'Cuenta N.º ' + origen() : 'Elige una cuenta' }}</dd></div>
+              <div><dt>Recibe</dt><dd>{{ destino() ? 'Cuenta N.º ' + destino() : 'Falta el número' }}</dd></div>
+              @if (queda() !== null) {
+                @if (queda()! < 0) {
+                  <div><dt>Te faltan</dt><dd>{{ -queda()! | dinero: moneda() }}</dd></div>
+                } @else {
+                  <div><dt>Te quedará</dt><dd>{{ queda()! | dinero: moneda() }}</dd></div>
+                }
               }
-            }
+            </dl>
           </section>
         </div>
-        <p class="suave">Si se corta la conexión, vuelve a intentarlo sin miedo: el mismo pago no se cobra dos veces.</p>
+        <section class="caja nota" aria-labelledby="t-corte">
+          <header><h2 id="t-corte">Si se corta la conexión</h2></header>
+          <p class="cuerpo">Vuelve a intentarlo sin miedo: el mismo pago no se cobra dos veces.</p>
+        </section>
       }
     </div>
   `,
@@ -74,22 +83,23 @@ import { DineroPipe } from '../formato';
     .partes { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); max-width: 65rem; overflow: hidden; }
     form { display: grid; gap: 1.25rem; align-content: start; padding: clamp(1.1rem, 3vw, 2rem); }
     form button { justify-self: start; min-height: 3.1rem; padding-inline: 2rem; font-size: 1rem; }
-    .resumen { background: var(--anil); color: #fff; padding: clamp(1.1rem, 3vw, 2rem); display: grid; align-content: center; gap: 1.1rem; }
+    .resumen { background: var(--anil); color: #fff; padding: clamp(1.1rem, 3vw, 2rem); display: grid; align-content: start; gap: 1.1rem; }
     .resumen strong { font-weight: 600; font-variant-numeric: tabular-nums; }
     .monto { text-align: center; }
     .monto strong { display: block; font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; overflow-wrap: anywhere; }
     .resumen path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
     .resumen circle { fill: #fff; }
     .resumen ellipse { fill: var(--qolle); }
-    .puntas { display: flex; justify-content: space-between; gap: 1rem; }
-    .puntas strong { display: block; }
-    .puntas p:last-child { text-align: right; }
-    .queda { display: flex; justify-content: space-between; gap: 1rem; padding-top: 1rem; border-top: 1px solid rgb(255 255 255 / 0.35); }
+    .resumen .ficha > div { border-color: rgb(255 255 255 / 0.3); }
+    .resumen dt { color: #dfe5f7; }
+    .resumen dd { text-align: right; font-variant-numeric: tabular-nums; }
+    form h2, .resumen h2 { font-size: 1.0625rem; }
+    .nota { max-width: 65rem; }
     .hecha { display: grid; gap: 0.75rem; padding: clamp(1.25rem, 3vw, 2rem); max-width: 40rem; }
     .hecha svg { width: 2.75rem; }
     .hecha circle { fill: var(--chilca); }
     .hecha path { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-    @media (max-width: 56rem) { .partes { grid-template-columns: minmax(0, 1fr); } .resumen { order: -1; } .resumen svg, .puntas { display: none; } }
+    @media (max-width: 56rem) { .partes { grid-template-columns: minmax(0, 1fr); } .resumen { order: -1; } .resumen svg { display: none; } }
   `,
 })
 export class Transferir {

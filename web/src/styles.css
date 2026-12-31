@@ -82,13 +82,43 @@ button.segundo:disabled { background: transparent; color: #59627c; border-color:
 .tabla { overflow-x: auto; background: var(--hoja); border-radius: var(--r-hoja); }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 0.8rem 0.75rem; text-align: left; border-bottom: 1px solid var(--raya); }
-th:first-child, td:first-child { padding-left: 1.25rem; }
-th:last-child, td:last-child { padding-right: 1.25rem; }
+th:first-child, td:first-child { padding-left: 1.35rem; }
+th:last-child, td:last-child { padding-right: 1.35rem; }
 tbody tr:last-child td { border-bottom: 0; }
 th { font-weight: 600; font-size: 0.875rem; color: var(--suave); }
 th.numero { text-align: right; }
 
-.pantalla { display: grid; gap: 1.5rem; }
+/* Cada bloque de información va en una caja con título, y cada dato en su renglón. */
+.caja { background: var(--hoja); border-radius: var(--r-hoja); min-width: 0; }
+.caja > header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem;
+  min-height: 3.25rem; padding: 0.5rem 1.35rem; border-bottom: 1px solid var(--raya);
+}
+.caja > header h2 { font-size: 1.0625rem; }
+.caja > header a { font-size: 0.9375rem; }
+.cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; padding: 1.15rem 1.35rem 1.35rem; }
+.caja .tabla { border-radius: 0 0 var(--r-hoja) var(--r-hoja); }
+.ficha { margin: 0; }
+.ficha > div { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.7rem 0; border-top: 1px solid var(--raya); }
+.ficha > div:first-child { border-top: 0; padding-top: 0; }
+.ficha > div:last-child { padding-bottom: 0; }
+.ficha dt { color: var(--suave); font-size: 0.9375rem; }
+.ficha dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.ficha .largo { font-weight: 400; }
+.ficha ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.veredicto {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.1rem 1rem; max-width: none;
+  padding: 0.8rem 1rem; border-radius: var(--r-campo); background: #e6e9f1; font-size: 1.1875rem; font-weight: 600;
+}
+.veredicto.Fraude { background: var(--cochinilla-clara); color: #7f0f3c; }
+.veredicto.Legitimo { background: var(--chilca-clara); color: #1f5236; }
+.veredicto small { font-size: 0.9375rem; font-weight: 400; color: var(--tinta); }
+
+.pantalla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .pantalla > * { min-width: 0; }
-@media (max-width: 45rem) { h1 { font-size: 1.625rem; } }
+@media (max-width: 45rem) {
+  h1 { font-size: 1.625rem; }
+  .caja > header { padding-inline: 1rem; }
+  .cuerpo { padding: 1rem; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

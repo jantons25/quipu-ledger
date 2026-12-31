@@ -44,9 +44,12 @@ const MAXIMO_NUDOS = 7;
         }
       </svg>
       <figcaption>
-        Cada cordón es un día. <span class="abono">Hacia arriba, lo que entró</span>;
-        <span class="cargo">hacia abajo, lo que salió</span>. Más largo es más dinero y cada nudo es un movimiento,
-        hasta siete.
+        <ul>
+          <li><span class="abono">Hacia arriba</span> lo que entró ese día</li>
+          <li><span class="cargo">Hacia abajo</span> lo que salió ese día</li>
+          <li><span>Más largo</span> más dinero</li>
+          <li><span>Cada nudo</span> un movimiento, hasta siete</li>
+        </ul>
       </figcaption>
     </figure>
   `,
@@ -60,9 +63,15 @@ const MAXIMO_NUDOS = 7;
     g { color: var(--cochinilla); }
     g.entra { color: var(--chilca); }
     text { font-size: 10px; fill: var(--suave); text-anchor: middle; font-variant-numeric: tabular-nums; }
-    figcaption { color: var(--suave); font-size: 0.90625rem; margin-top: 0.75rem; max-width: 76ch; }
-    figcaption span { font-weight: 600; }
+    ul {
+      list-style: none; margin: 1rem 0 0; padding: 0.9rem 0 0; border-top: 1px solid var(--raya); font-size: 0.9375rem; color: var(--suave);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem 1.25rem;
+    }
+    li span { display: block; font-weight: 600; }
+    li span:not([class]) { color: var(--tinta); }
     @media (max-width: 45rem) {
+      ul { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+      li { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 1rem; }
       text { font-size: 26px; }
       .madre { stroke-width: 9; }
       .hilo { stroke-width: 4.4; }

@@ -11,60 +11,69 @@ import { SesionActual } from '../sesion';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pantalla">
-      <h1>{{ rol === 'Cliente' ? 'Tus cuentas' : 'Cuentas de clientes' }}</h1>
+      <h1>Cuentas</h1>
 
       @if (rol === 'Auditor') {
-        <section class="revision hoja">
-          <button type="button" [disabled]="ocupado()" (click)="comprobar()">Comprobar el libro</button>
-          @if (cuadre(); as c) {
-            @if (c.cuadra) {
-              <p class="bien">El libro cuadra: {{ c.debitos | dinero }} en cargos y lo mismo en abonos.</p>
+        <section class="caja" aria-labelledby="t-libro">
+          <header><h2 id="t-libro">Revisión del libro</h2></header>
+          <div class="cuerpo revision">
+            <button type="button" [disabled]="ocupado()" (click)="comprobar()">Comprobar el libro</button>
+            @if (cuadre(); as c) {
+              @if (c.cuadra) {
+                <p class="bien">El libro cuadra: {{ c.debitos | dinero }} en cargos y lo mismo en abonos.</p>
+              } @else {
+                <p class="error">El libro no cuadra: {{ c.asientosDescuadrados }} asientos y {{ c.saldosQueNoCoinciden }} saldos por revisar.</p>
+              }
             } @else {
-              <p class="error">El libro no cuadra: {{ c.asientosDescuadrados }} asientos y {{ c.saldosQueNoCoinciden }} saldos por revisar.</p>
+              <p class="suave">Vuelve a sumar todos los movimientos y los compara con cada saldo.</p>
             }
-          } @else {
-            <p class="suave">Vuelve a sumar todos los movimientos y los compara con cada saldo.</p>
-          }
+          </div>
         </section>
       }
 
       @if (cuentas().length && rol === 'Cliente') {
-        <ul class="mias hoja">
-          @for (c of cuentas(); track c.id) {
-            <li>
-              <p><a [routerLink]="['/cuentas', c.id]">Cuenta N.º {{ c.id }}</a><span class="suave">En {{ c.moneda === 'PEN' ? 'soles' : 'dólares' }}</span></p>
-              <strong class="numero">{{ c.saldo | dinero: c.moneda }}</strong>
-            </li>
-          }
-        </ul>
+        <section class="caja" aria-labelledby="t-mias">
+          <header><h2 id="t-mias">Tus cuentas</h2><span class="suave">Saldo de hoy</span></header>
+          <ul class="mias">
+            @for (c of cuentas(); track c.id) {
+              <li>
+                <p><a [routerLink]="['/cuentas', c.id]">Cuenta N.º {{ c.id }}</a><span class="suave">En {{ c.moneda === 'PEN' ? 'soles' : 'dólares' }}</span></p>
+                <strong class="numero">{{ c.saldo | dinero: c.moneda }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
       } @else if (cuentas().length) {
-        <div class="tabla">
-          <table>
-            <thead><tr>
-              <th scope="col">Cuenta</th>
-              <th scope="col">Titular</th>
-              <th scope="col" class="numero">Saldo</th>
-              @if (rol === 'Operador') { <th scope="col">Depositar</th> }
-            </tr></thead>
-            <tbody>
-              @for (c of cuentas(); track c.id) {
-                <tr>
-                  <td><a [routerLink]="['/cuentas', c.id]">N.º {{ c.id }}</a></td>
-                  <td>{{ c.titular }}</td>
-                  <td class="numero">{{ c.saldo | dinero: c.moneda }}</td>
-                  @if (rol === 'Operador') {
-                    <td>
-                      <form (ngSubmit)="depositar(c, monto)">
-                        <input #monto type="number" min="0.01" step="0.01" [attr.aria-label]="'Monto para la cuenta ' + c.id" />
-                        <button class="segundo" [disabled]="ocupado()">Depositar</button>
-                      </form>
-                    </td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <section class="caja" aria-labelledby="t-clientes">
+          <header><h2 id="t-clientes">Cuentas de clientes</h2></header>
+          <div class="tabla">
+            <table>
+              <thead><tr>
+                  <th scope="col">Cuenta</th>
+                  <th scope="col">Titular</th>
+                  <th scope="col" class="numero">Saldo</th>
+                  @if (rol === 'Operador') { <th scope="col">Depositar</th> }
+                </tr></thead>
+              <tbody>
+                @for (c of cuentas(); track c.id) {
+                  <tr>
+                    <td><a [routerLink]="['/cuentas', c.id]">N.º {{ c.id }}</a></td>
+                    <td>{{ c.titular }}</td>
+                    <td class="numero">{{ c.saldo | dinero: c.moneda }}</td>
+                    @if (rol === 'Operador') {
+                      <td>
+                        <form (ngSubmit)="depositar(c, monto)">
+                          <input #monto type="number" min="0.01" step="0.01" [attr.aria-label]="'Monto para la cuenta ' + c.id" />
+                          <button class="segundo" [disabled]="ocupado()">Depositar</button>
+                        </form>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
       } @else if (!ocupado()) {
         <p>{{ rol === 'Cliente' ? 'Todavía no tienes cuentas. Abre la primera.' : 'Ningún cliente abrió una cuenta todavía.' }}</p>
       }
@@ -72,11 +81,16 @@ import { SesionActual } from '../sesion';
       @if (hayMas()) { <div><button class="segundo" type="button" (click)="cargar()">Mostrar más</button></div> }
 
       @if (rol === 'Cliente') {
-        <div class="abrir">
-          <button type="button" [disabled]="ocupado()" (click)="abrir('PEN')">Abrir cuenta en soles</button>
-          <button type="button" class="segundo" [disabled]="ocupado()" (click)="abrir('USD')">Abrir cuenta en dólares</button>
-        </div>
-        <p class="suave">El dinero entra por caja: Olga, la operadora, hace los depósitos.</p>
+        <section class="caja" aria-labelledby="t-abrir">
+          <header><h2 id="t-abrir">Abrir una cuenta</h2></header>
+          <div class="cuerpo">
+            <p class="suave">Empieza en cero. El dinero entra por caja: Olga, la operadora, hace los depósitos.</p>
+            <div class="abrir">
+              <button type="button" [disabled]="ocupado()" (click)="abrir('PEN')">Abrir cuenta en soles</button>
+              <button type="button" class="segundo" [disabled]="ocupado()" (click)="abrir('USD')">Abrir cuenta en dólares</button>
+            </div>
+          </div>
+        </section>
       }
       <p class="bien" role="status">{{ aviso() }}</p>
       <p class="error" role="alert">{{ error() }}</p>
@@ -84,24 +98,22 @@ import { SesionActual } from '../sesion';
   `,
   styles: `
     .abrir, .revision { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; }
-    .revision { padding: 1.1rem 1.25rem; }
     .mias { list-style: none; margin: 0; padding: 0; }
     .mias li {
       position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 0.25rem 1rem; padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--raya);
+      gap: 0.25rem 1rem; padding: 0.9rem 1.35rem; border-bottom: 1px solid var(--raya);
     }
     .mias li:last-child { border-bottom: 0; }
     .mias li:hover { background: var(--bruma); }
-    .mias li:first-child { border-radius: var(--r-hoja) var(--r-hoja) 0 0; }
     .mias li:last-child { border-radius: 0 0 var(--r-hoja) var(--r-hoja); }
-    .mias li:only-child { border-radius: var(--r-hoja); }
     .mias a { display: block; font-size: 1.0625rem; font-weight: 600; }
     .mias a::after { content: ''; position: absolute; inset: 0; }
-    .mias strong { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.015em; }
+    .mias strong { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.015em; }
     td:nth-child(3) { font-weight: 600; }
     td form { display: flex; gap: 0.5rem; }
     td input { width: 8rem; min-height: 2.75rem; }
     @media (max-width: 45rem) {
+      .mias li { padding-inline: 1rem; }
       thead { display: none; }
       tr { display: grid; grid-template-columns: 4rem 1fr auto; border-bottom: 1px solid var(--raya); padding: 0.75rem 1rem; gap: 0.5rem; }
       tbody tr:last-child { border-bottom: 0; }
